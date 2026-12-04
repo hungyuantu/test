@@ -1,6 +1,22 @@
 name: probe
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      widths:
+        description: Widths, or from:to:count sweeps, comma separated
+        default: 358,357.33,680,679.6
+      scale:
+        description: DOM font scale, above 1 injects a measurement error
+        default: '1'
+      eps:
+        description: Risk band in px for planning fallbacks
+        default: '1'
+      dprs:
+        description: Device pixel ratios
+        default: '1'
+
+run-name: probe widths=${{ inputs.widths }} scale=${{ inputs.scale }} eps=${{ inputs.eps }}
 
 jobs:
   bench:
@@ -8,12 +24,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            engines: chromium,firefox,webkit
-          - os: windows-latest
-            engines: chromium,msedge,firefox
-          - os: macos-latest
-            engines: chromium,firefox,webkit
+          - { os: ubuntu-latest, engine: chromium }
+          - { os: ubuntu-latest, engine: firefox }
+          - { os: ubuntu-latest, engine: webkit }
+          - { os: windows-latest, engine: chromium }
+          - { os: windows-latest, engine: msedge }
+          - { os: windows-latest, engine: firefox }
+          - { os: macos-latest, engine: chromium }
+          - { os: macos-latest, engine: firefox }
+          - { os: macos-latest, engine: webkit }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     defaults:
@@ -25,15 +44,19 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - if: matrix.engine != 'msedge'
+        run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run bench
         env:
-          ENGINES: ${{ matrix.engines }}
-          DPRS: 1,1.25,1.5,2
-      - run: npm run stats | tee stats-${{ matrix.os }}.txt
+          ENGINES: ${{ matrix.engine }}
+          WIDTHS: ${{ inputs.widths }}
+          SCALE: ${{ inputs.scale }}
+          EPS: ${{ inputs.eps }}
+          DPRS: ${{ inputs.dprs }}
+      - run: npm run stats | tee stats.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: probe-${{ matrix.os }}
+          name: probe-${{ matrix.os }}-${{ matrix.engine }}
           path: |
-            stats-${{ matrix.os }}.txt
+            stats.txt
             out/

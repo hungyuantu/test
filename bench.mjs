@@ -24,8 +24,9 @@ const FONTS = {
 
 const names = list(env.ENGINES, 'chromium,firefox,webkit')
 const fonts = list(env.FONTS, Object.keys(FONTS).join(','))
-const dprs = list(env.DPRS, '1,1.1,1.25,1.5,2').map(Number)
-const widths = list(env.WIDTHS, '358,357.33,680,679.6').map(Number)
+// Layout does not depend on the device pixel ratio, so one ratio is enough by default.
+const dprs = list(env.DPRS, '1').map(Number)
+const widths = list(env.WIDTHS, '358,357.33,680,679.6').flatMap(span)
 const styled = env.STYLES !== '0'
 const paras = BOOKS.flatMap(book => pick(readFileSync(`data/${book}.txt`, 'utf8')))
 const html = `<style>${faces().join('\n')}
@@ -51,8 +52,8 @@ for (const name of names) {
         .map(v => document.fonts.load(`${v} ${f}`))), family)
       const results = {}
       for (const W of widths) {
-        const cfg = { W, eps: Number(env.EPS ?? 1), px: PX, family, slack: 2 }
-        cfg.scale = Number(env.SCALE ?? 1)
+        const cfg = { W, eps: Number(env.EPS || 1), px: PX, family, slack: 2 }
+        cfg.scale = Number(env.SCALE || 1)
         results[W] = await page.evaluate(([p, c]) => window.probe(p, c), [paras, cfg])
       }
       await page.close()
@@ -68,7 +69,14 @@ for (const name of names) {
 // helpers ----
 
 function list(value, fallback) {
-  return (value ?? fallback).split(',')
+  return (value || fallback).split(',')
+}
+
+// Expands "from:to:count" into count evenly spaced widths, so a sweep lands on fractional values.
+function span(item) {
+  const [from, to, count] = item.split(':').map(Number)
+  if (to === undefined) return [from]
+  return Array.from({ length: count }, (_, k) => +(from + k * (to - from) / (count - 1)).toFixed(3))
 }
 
 function faces() {

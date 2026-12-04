@@ -118,7 +118,7 @@ window.probe = function (paras, cfg) {
     for (const p of extra) inS[p] = 1
     const seen = render(bp, words, N, inS)
     const same = (x, y) => x.length === y.length && x.every((v, k) => v === y[k])
-    const r = { overflow: seen.overflow, odd: seen.odd, errs: seen.errs }
+    const r = { overflow: seen.overflow, odd: seen.odd, errs: seen.errs, excess: seen.excess }
     r.primary = same(seen.path, path)
     r.planned = !r.primary && !!plan && plan.scenarios.some(sc => same(seen.path, sc))
     const c = cost(bp, E, seen.path)
@@ -260,6 +260,7 @@ window.probe = function (paras, cfg) {
     path.push(N - 1)
     const odd = Math.round(box.height / (px * 1.5)) !== path.length - 1
     const errs = []
+    let excess = -Infinity
     let first = 0
     for (let j = 0; j < runs.length; j++) {
       const v = stops[j + 1]
@@ -268,11 +269,14 @@ window.probe = function (paras, cfg) {
       if (bp[v].hy) { range.selectNode(seps[j]); right = range.getBoundingClientRect().right }
       const left = runs[first].getBoundingClientRect().left
       // The soft hyphen is drawn after the run, so a hyphenated line ends at its separator.
-      if (right - box.left > W + 1 / 32) overflow++
+      // Excess below 1/32 px is kept for the report but not counted, since it is invisible.
+      const over = right - box.left - W
+      excess = Math.max(excess, over)
+      if (over > 1 / 32) overflow++
       errs.push([right - left - width(bp[stops[first]], bp[v], words).w, bp[v].hy ? 1 : 0])
       first = j + 1
     }
-    return { path, overflow, odd, errs }
+    return { path, overflow, odd, errs, excess }
   }
 
   // Appends the text from A to B, wrapping each styled word on its own so spaces stay regular.
