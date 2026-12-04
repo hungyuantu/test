@@ -1,0 +1,39 @@
+name: probe
+
+on: workflow_dispatch
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            engines: chromium,firefox,webkit
+          - os: windows-latest
+            engines: chromium,msedge,firefox
+          - os: macos-latest
+            engines: chromium,firefox,webkit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run bench
+        env:
+          ENGINES: ${{ matrix.engines }}
+          DPRS: 1,1.25,1.5,2
+      - run: npm run stats | tee stats-${{ matrix.os }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ matrix.os }}
+          path: |
+            stats-${{ matrix.os }}.txt
+            out/
