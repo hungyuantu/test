@@ -23,18 +23,27 @@ const rows = await page.evaluate(async () => {
     s.style.fontSize = dom + 'px'
     const want = texts.map(t => { s.textContent = t; return s.getBoundingClientRect().width })
     const hits = []
+    const scaled = []
     for (let k = -120; k <= 120; k++) {
       const size = dom + k / 240
       ctx.font = `${size}px P`
-      const diff = texts.map((t, i) => Math.abs(ctx.measureText(t).width - want[i]))
-      if (Math.max(...diff) < 0.01) hits.push(+size.toFixed(4))
+      const got = texts.map(t => ctx.measureText(t).width)
+      if (Math.max(...got.map((g, i) => Math.abs(g - want[i]))) < 0.01) hits.push(+size.toFixed(4))
+      // Shaping at one size and then scaling linearly to the requested size would match here.
+      const far = got.map((g, i) => Math.abs(g * dom / size - want[i]))
+      if (Math.max(...far) < 0.01) scaled.push(+size.toFixed(4))
     }
-    out.push([dom, hits])
+    out.push([dom, hits, scaled])
   }
   return out
 })
 await browser.close()
-for (const [dom, hits] of rows) {
-  const range = hits.length ? `${hits[0]}..${hits.at(-1)} (${hits.length} sizes)` : 'none'
-  console.log(`dom ${dom}  canvas sizes that match: ${range}`)
+for (const [dom, hits, scaled] of rows) {
+  console.log(`dom ${dom}  canvas sizes that match: ${show(hits)}  shaped then scaled: ${show(scaled)}`)
+}
+
+// helpers ----
+
+function show(list) {
+  return list.length ? `${list[0]}..${list.at(-1)} (${list.length})` : 'none'
 }
