@@ -3,23 +3,37 @@ name: sizes
 on: workflow_dispatch
 
 jobs:
-  sweep:
+  shot:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        engine: [firefox, chromium]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - run: |
+          case "$RUNNER_OS" in
+            Linux) ff=firefox; page="file://$PWD/canvas-font-size.html" ;;
+            macOS) ff=/Applications/Firefox.app/Contents/MacOS/firefox
+                   page="file://$PWD/canvas-font-size.html" ;;
+            Windows) ff="/c/Program Files/Mozilla Firefox/firefox.exe"
+                     page="file:///$(cygpath -m "$PWD")/canvas-font-size.html" ;;
+          esac
+          "$ff" --version | tee version.txt
+          "$ff" --headless --window-size=900,1000 --screenshot "$PWD/firefox.png" "$page"
+          sleep 5
+          ls -la
+      - if: runner.os == 'Linux'
+        run: |
+          google-chrome --version | tee -a version.txt
+          google-chrome --headless=new --window-size=900,1000 \
+            --screenshot="$PWD/chrome.png" "file://$PWD/canvas-font-size.html"
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 22
-      - run: npm install
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: node sizes.mjs
-        env:
-          ENGINES: ${{ matrix.engine }}
+          name: shot-${{ matrix.os }}
+          path: |
+            version.txt
+            *.png

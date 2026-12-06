@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Canvas measureText vs DOM at fractional font sizes</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 2em }
+  #probe { font-family: serif; white-space: nowrap; font-kerning: normal; position: absolute;
+    visibility: hidden }
+  td { padding: 0 1em; text-align: right; font-variant-numeric: tabular-nums }
+  .bad { color: #c00 }
+</style>
+<p>Each row measures the same string at one font size, in a DOM span and with
+<code>CanvasRenderingContext2D.measureText()</code>.</p>
+<table id="out">
+  <tr><th>font-size (px)</th><th>DOM width</th><th>Canvas width</th><th>DOM − Canvas</th></tr>
+</table>
+<span id="probe"></span>
+<script>
+  const text = 'the quick brown fox jumps over the lazy dog '.repeat(8).trim()
+  const span = document.getElementById('probe')
+  const ctx = document.createElement('canvas').getContext('2d')
+  const out = document.getElementById('out')
+  span.textContent = text
+  for (let k = 0; k <= 20; k++) {
+    const px = +(15.5 + k * 0.05).toFixed(2)
+    span.style.fontSize = px + 'px'
+    const dom = span.getBoundingClientRect().width
+    ctx.font = px + 'px serif'
+    const canvas = ctx.measureText(text).width
+    const row = out.insertRow()
+    const diff = dom - canvas
+    for (const v of [px.toFixed(2), dom.toFixed(3), canvas.toFixed(3), diff.toFixed(3)]) {
+      row.insertCell().textContent = v
+    }
+    if (Math.abs(diff) > 0.01) row.className = 'bad'
+  }
+</script>
