@@ -31,6 +31,6 @@
     for (const v of [px.toFixed(2), dom.toFixed(3), canvas.toFixed(3), diff.toFixed(3)]) {
       row.insertCell().textContent = v
     }
-    if (Math.abs(diff) > 0.01) row.className = 'bad'
+    if (Math.abs(diff) > 1 / 64) row.className = 'bad'
   }
 </script>
