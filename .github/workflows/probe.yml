@@ -18,8 +18,11 @@ on:
       sizes:
         description: Font sizes in px
         default: '17'
+      space:
+        description: plain keeps spaces in the text font, font wraps them in the Goldilocks font
+        default: plain
 
-run-name: probe widths=${{ inputs.widths }} sizes=${{ inputs.sizes }} scale=${{ inputs.scale }} eps=${{ inputs.eps }}
+run-name: probe widths=${{ inputs.widths }} sizes=${{ inputs.sizes }} space=${{ inputs.space }} scale=${{ inputs.scale }} eps=${{ inputs.eps }}
 
 jobs:
   bench:
@@ -60,6 +63,7 @@ jobs:
           EPS: ${{ inputs.eps }}
           DPRS: ${{ inputs.dprs }}
           SIZES: ${{ inputs.sizes }}
+          SPACE: ${{ inputs.space }}
       - run: npm run stats | tee stats.txt
       - uses: actions/upload-artifact@v4
         with:

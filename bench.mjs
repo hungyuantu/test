@@ -29,11 +29,15 @@ const dprs = list(env.DPRS, '1').map(Number)
 const sizes = list(env.SIZES, '17').map(Number)
 const widths = list(env.WIDTHS, '358,357.33,680,679.6').flatMap(span)
 const styled = env.STYLES !== '0'
+// Spaces either stay in the text font or take the one-glyph Goldilocks font built by gen/space.py.
+const goldi = env.SPACE === 'font'
 const paras = BOOKS.flatMap(book => pick(readFileSync(`data/${book}.txt`, 'utf8')))
+// A space span in another font would grow the line box, so it gets zero line height.
 const html = `<style>${faces().join('\n')}
 .run{white-space:nowrap}
 .it{font-style:italic}
 .bd{font-weight:700}
+.sp{font-family:Goldilocks;line-height:0}
 #host{text-align:left;hyphens:manual;overflow-wrap:normal;white-space:normal;font-kerning:normal}
 </style><div id="host"></div>`
 
@@ -50,16 +54,18 @@ for (const name of names) {
       await page.setContent(html)
       await page.addScriptTag({ path: 'probe.js' })
       await page.evaluate(([f, s]) => Promise.all(['', 'italic ', 'bold ']
-        .map(v => document.fonts.load(`${v}${s}px ${f}`))), [family, px])
+        .map(v => document.fonts.load(`${v}${s}px ${f}`))
+        .concat(document.fonts.load(`${s}px Goldilocks`))), [family, px])
       const results = {}
       for (const W of widths) {
-        const cfg = { W, eps: Number(env.EPS || 1), px, family, slack: 2 }
+        const cfg = { W, eps: Number(env.EPS || 1), px, family, slack: 2, goldi }
         cfg.scale = Number(env.SCALE || 1)
         results[W] = await page.evaluate(([p, c]) => window.probe(p, c), [paras, cfg])
       }
       await page.close()
-      const meta = { engine: name, version, font, dpr, px, styled, count: paras.length }
-      const file = `out/${name}-${font}-dpr${dpr}-px${px}${styled ? '' : '-plain'}.json`
+      const meta = { engine: name, version, font, dpr, px, goldi, styled, count: paras.length }
+      const tag = `${styled ? '' : '-plain'}${goldi ? '-goldi' : ''}`
+      const file = `out/${name}-${font}-dpr${dpr}-px${px}${tag}.json`
       writeFileSync(file, JSON.stringify({ ...meta, results }))
       console.log(`${name} ${version} ${font} dpr ${dpr} px ${px} -> ${file}`)
     }
@@ -88,6 +94,8 @@ function faces() {
     out.push(face(key, f.regular, 'normal', weight), face(key, f.italic, 'italic', weight))
     if (f.bold) out.push(face(key, f.bold, 'normal', '700'))
   }
+  const data = readFileSync('data/fonts/goldilocks-space.ttf').toString('base64')
+  out.push(`@font-face{font-family:Goldilocks;src:url(data:font/ttf;base64,${data})}`)
   return out
 }
 

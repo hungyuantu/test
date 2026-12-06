@@ -13,10 +13,10 @@
  * so the engine's own greedy breaking decides).
  */
 window.probe = function (paras, cfg) {
-  const { W, eps, px, family, slack } = cfg
+  const { W, eps, px, family, slack, goldi } = cfg
   const ctx = document.createElement('canvas').getContext('2d')
   const cache = new Map()
-  const space = measure(0, ' ')
+  const space = goldi ? measure(3, ' ') : measure(0, ' ')
   const dash = measure(0, hyphen())
   SPACE.v = space
   const host = document.getElementById('host')
@@ -240,7 +240,7 @@ window.probe = function (paras, cfg) {
       runs.push(run)
       const B = bp[stops[j + 1]]
       if (B.end) break
-      const sep = document.createTextNode(B.hy ? '­' : ' ')
+      const sep = B.hy ? document.createTextNode('­') : blank()
       host.append(sep)
       seps.push(sep)
     }
@@ -318,9 +318,20 @@ window.probe = function (paras, cfg) {
         el.textContent = piece
         run.append(el)
       }
-      if (j < last) text += ' '
+      if (j < last && goldi) run.append(text, blank()), text = ''
+      else if (j < last) text += ' '
     }
     if (text) run.append(text)
+  }
+
+  // A space in its own element takes the Goldilocks font, which also cuts shaping at the space, so
+  // each word renders exactly as Canvas measures it on its own.
+  function blank() {
+    if (!goldi) return document.createTextNode(' ')
+    const el = document.createElement('span')
+    el.className = 'sp'
+    el.textContent = ' '
+    return el
   }
 
   // Engines draw a soft hyphen with U+2010 when the font has it, and with U+002D otherwise.
@@ -337,7 +348,7 @@ window.probe = function (paras, cfg) {
     const key = s + str
     let v = cache.get(key)
     if (v === undefined) {
-      ctx.font = `${FONT[s]} ${px}px ${family}`
+      ctx.font = s === 3 ? `${px}px Goldilocks` : `${FONT[s]} ${px}px ${family}`
       v = ctx.measureText(str).width
       cache.set(key, v)
     }
