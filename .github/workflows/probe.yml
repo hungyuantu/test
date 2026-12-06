@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        target:
           - { os: ubuntu-latest, engine: chromium }
           - { os: ubuntu-latest, engine: firefox }
           - { os: ubuntu-latest, engine: webkit }
@@ -36,7 +36,9 @@ jobs:
           - { os: macos-latest, engine: chromium }
           - { os: macos-latest, engine: firefox }
           - { os: macos-latest, engine: webkit }
-    runs-on: ${{ matrix.os }}
+        # Firefox is many times slower than the others, so each font gets its own job.
+        font: [lmroman, garamond, sourceserif, inter, georgia, system]
+    runs-on: ${{ matrix.target.os }}
     timeout-minutes: 300
     defaults:
       run:
@@ -47,11 +49,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - if: matrix.engine != 'msedge'
-        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - if: matrix.target.engine != 'msedge'
+        run: npx playwright install --with-deps ${{ matrix.target.engine }}
       - run: npm run bench
         env:
-          ENGINES: ${{ matrix.engine }}
+          ENGINES: ${{ matrix.target.engine }}
+          FONTS: ${{ matrix.font }}
           WIDTHS: ${{ inputs.widths }}
           SCALE: ${{ inputs.scale }}
           EPS: ${{ inputs.eps }}
@@ -60,7 +63,7 @@ jobs:
       - run: npm run stats | tee stats.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: probe-${{ matrix.os }}-${{ matrix.engine }}
+          name: probe-${{ matrix.target.os }}-${{ matrix.target.engine }}-${{ matrix.font }}
           path: |
             stats.txt
             out/
