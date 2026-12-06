@@ -20,6 +20,9 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node match.mjs
+        env:
+          ENGINES: ${{ matrix.engine }}
       - run: node sizes.mjs
         env:
           ENGINES: ${{ matrix.engine }}
