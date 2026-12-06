@@ -7,7 +7,6 @@ const { hyphenateSync } = require('hyphen/en-us')
 
 const BOOKS = ['austen-emma', 'melville-moby_dick', 'chesterton-thursday', 'carroll-alice']
 const ENGINES = { chromium, firefox, webkit }
-const PX = 17
 const env = process.env
 
 // Bundled fonts are embedded as regular, italic and bold faces; variable fonts cover bold through
@@ -26,6 +25,8 @@ const names = list(env.ENGINES, 'chromium,firefox,webkit')
 const fonts = list(env.FONTS, Object.keys(FONTS).join(','))
 // Layout does not depend on the device pixel ratio, so one ratio is enough by default.
 const dprs = list(env.DPRS, '1').map(Number)
+// Fractional sizes stand in for page zoom and rem-based sizing.
+const sizes = list(env.SIZES, '17').map(Number)
 const widths = list(env.WIDTHS, '358,357.33,680,679.6').flatMap(span)
 const styled = env.STYLES !== '0'
 const paras = BOOKS.flatMap(book => pick(readFileSync(`data/${book}.txt`, 'utf8')))
@@ -43,24 +44,24 @@ for (const name of names) {
     : await ENGINES[name].launch({ executablePath: env.EXEC || undefined })
   const version = browser.version()
   for (const font of fonts) {
-    for (const dpr of dprs) {
+    for (const dpr of dprs) for (const px of sizes) {
       const family = FONTS[font].local ?? `Probe-${font}`
       const page = await browser.newPage({ deviceScaleFactor: dpr })
       await page.setContent(html)
       await page.addScriptTag({ path: 'probe.js' })
-      await page.evaluate(f => Promise.all(['17px', 'italic 17px', 'bold 17px']
-        .map(v => document.fonts.load(`${v} ${f}`))), family)
+      await page.evaluate(([f, s]) => Promise.all(['', 'italic ', 'bold ']
+        .map(v => document.fonts.load(`${v}${s}px ${f}`))), [family, px])
       const results = {}
       for (const W of widths) {
-        const cfg = { W, eps: Number(env.EPS || 1), px: PX, family, slack: 2 }
+        const cfg = { W, eps: Number(env.EPS || 1), px, family, slack: 2 }
         cfg.scale = Number(env.SCALE || 1)
         results[W] = await page.evaluate(([p, c]) => window.probe(p, c), [paras, cfg])
       }
       await page.close()
-      const meta = { engine: name, version, font, dpr, styled, count: paras.length }
-      const file = `out/${name}-${font}-dpr${dpr}${styled ? '' : '-plain'}.json`
+      const meta = { engine: name, version, font, dpr, px, styled, count: paras.length }
+      const file = `out/${name}-${font}-dpr${dpr}-px${px}${styled ? '' : '-plain'}.json`
       writeFileSync(file, JSON.stringify({ ...meta, results }))
-      console.log(`${name} ${version} ${font} dpr ${dpr} -> ${file}`)
+      console.log(`${name} ${version} ${font} dpr ${dpr} px ${px} -> ${file}`)
     }
   }
   await browser.close()

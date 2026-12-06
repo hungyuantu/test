@@ -118,7 +118,8 @@ window.probe = function (paras, cfg) {
     for (const p of extra) inS[p] = 1
     const seen = render(bp, words, N, inS)
     const same = (x, y) => x.length === y.length && x.every((v, k) => v === y[k])
-    const r = { overflow: seen.overflow, odd: seen.odd, errs: seen.errs, excess: seen.excess }
+    const r = { overflow: seen.overflow, odd: seen.odd, errs: seen.errs, excess: seen.excess,
+      ink: seen.ink, rag: seen.rag, scroll: seen.scroll }
     r.primary = same(seen.path, path)
     r.planned = !r.primary && !!plan && plan.scenarios.some(sc => same(seen.path, sc))
     const c = cost(bp, E, seen.path)
@@ -261,6 +262,8 @@ window.probe = function (paras, cfg) {
     const odd = Math.round(box.height / (px * 1.5)) !== path.length - 1
     const errs = []
     let excess = -Infinity
+    let ink = -Infinity
+    const rag = [Infinity, -Infinity]
     let first = 0
     for (let j = 0; j < runs.length; j++) {
       const v = stops[j + 1]
@@ -272,11 +275,30 @@ window.probe = function (paras, cfg) {
       // Excess below 1/32 px is kept for the report but not counted, since it is invisible.
       const over = right - box.left - W
       excess = Math.max(excess, over)
+      // A justified line ends flush, yet its ink still sits off the edge by its last glyph's
+      // bearing; the spread of those offsets is the raggedness every justified text has.
+      const lean = -bearing(bp[v], words)
+      ink = Math.max(ink, over + lean)
+      if (!bp[v].end) rag[0] = Math.min(rag[0], lean), rag[1] = Math.max(rag[1], lean)
       if (over > 1 / 32) overflow++
       errs.push([right - left - width(bp[stops[first]], bp[v], words).w, bp[v].hy ? 1 : 0])
       first = j + 1
     }
-    return { path, overflow, odd, errs, excess }
+    // A scroll container rounds its overflow to whole pixels, so a sub-pixel excess may still
+    // show a scrollbar. Native rendering never overflows and serves as the control.
+    host.style.overflowX = 'auto'
+    const scroll = host.scrollWidth > host.clientWidth
+    host.style.overflowX = ''
+    return { path, overflow, odd, errs, excess, ink, rag, scroll }
+  }
+
+  // Returns the blank space right of the ink of the glyph that ends a line at B.
+  function bearing(B, words) {
+    const k = B.end ? words.length - 1 : B.hy ? B.i : B.i - 1
+    const glyph = B.hy ? hyphen() : words[k].t.at(-1)
+    ctx.font = `${FONT[words[k].s]} ${px}px ${family}`
+    const m = ctx.measureText(glyph)
+    return m.width - m.actualBoundingBoxRight
   }
 
   // Appends the text from A to B, wrapping each styled word on its own so spaces stay regular.
