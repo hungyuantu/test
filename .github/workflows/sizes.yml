@@ -1,0 +1,25 @@
+name: sizes
+
+on: workflow_dispatch
+
+jobs:
+  sweep:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        engine: [firefox, chromium]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node sizes.mjs
+        env:
+          ENGINES: ${{ matrix.engine }}
