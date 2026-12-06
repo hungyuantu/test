@@ -14,6 +14,7 @@ const page = await browser.newPage()
 await page.setContent(html)
 const rows = await page.evaluate(async () => {
   const text = 'the quick brown fox jumps over the lazy dog '.repeat(8).trim()
+  const words = text.split(' ')
   const s = document.getElementById('s')
   const ctx = document.createElement('canvas').getContext('2d')
   const out = []
@@ -24,13 +25,16 @@ const rows = await page.evaluate(async () => {
     s.textContent = text
     const dom = s.getBoundingClientRect().width
     ctx.font = `${px}px P`
-    out.push([px, dom, ctx.measureText(text).width])
+    const whole = ctx.measureText(text).width
+    const parts = words.reduce((w, x) => w + ctx.measureText(x).width, 0) +
+      (words.length - 1) * ctx.measureText(' ').width
+    out.push([px, dom, whole, parts])
   }
   return out
 })
 await browser.close()
-// Width per px of size stays constant when a side follows the size exactly.
-for (const [px, dom, canvas] of rows) {
-  console.log(`${px.toFixed(2)}  dom/px ${(dom / px).toFixed(4)}  canvas/px ${(canvas / px).toFixed(4)}` +
-    `  dom-canvas ${(dom - canvas).toFixed(3)}`)
+// The probe sums words and spaces measured one at a time; this shows whether that sum, rather than
+// Canvas itself, drifts from the DOM.
+for (const [px, dom, whole, parts] of rows) {
+  console.log(`${px.toFixed(2)}  dom-whole ${(dom - whole).toFixed(3)}  dom-parts ${(dom - parts).toFixed(3)}`)
 }
