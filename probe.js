@@ -17,7 +17,7 @@ window.probe = function (paras, cfg) {
   const ctx = document.createElement('canvas').getContext('2d')
   const cache = new Map()
   const space = goldi ? measure(3, ' ') : measure(0, ' ')
-  const dash = measure(0, hyphen())
+  const dash = hyphen()
   SPACE.v = space
   const host = document.getElementById('host')
   host.style.width = W + 'px'
@@ -76,7 +76,15 @@ window.probe = function (paras, cfg) {
       w += measure(words[j].s, words[j].t.slice(from, to))
     }
     const gaps = last - A.i
-    w += gaps * space + (B.hy ? dash : 0)
+    w += gaps * space
+    // At a soft hyphen break Chrome shapes the hyphen on its own, unkerned, in the word's style,
+    // yet keeps the kerning between the letters on both sides of the break on the first line.
+    // WebKit drops that kerning, so only a positive kern is added and WebKit gets a hair of room.
+    if (B.hy) {
+      const { t, s } = words[B.i]
+      const kern = measure(s, t[B.c - 1] + t[B.c]) - measure(s, t[B.c - 1]) - measure(s, t[B.c])
+      w += measure(s, dash) + Math.max(0, kern)
+    }
     return { w, gaps }
   }
 
@@ -295,7 +303,7 @@ window.probe = function (paras, cfg) {
   // Returns the blank space right of the ink of the glyph that ends a line at B.
   function bearing(B, words) {
     const k = B.end ? words.length - 1 : B.hy ? B.i : B.i - 1
-    const glyph = B.hy ? hyphen() : words[k].t.at(-1)
+    const glyph = B.hy ? dash : words[k].t.at(-1)
     ctx.font = `${FONT[words[k].s]} ${px}px ${family}`
     const m = ctx.measureText(glyph)
     return m.width - m.actualBoundingBoxRight
