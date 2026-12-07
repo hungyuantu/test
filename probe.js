@@ -13,14 +13,18 @@
  * so the engine's own greedy breaking decides).
  */
 window.probe = function (paras, cfg) {
-  const { W, eps, px, family, slack, goldi } = cfg
+  const { eps, px, family, slack, goldi } = cfg
+  // Engines lay text out on a grid, 1/64 px in Blink and WebKit and 1/60 px in Gecko, so a line can
+  // only use the container width rounded down to that grid. Planning on the smaller of the two
+  // keeps every engine inside the real edge.
+  const W = Math.min(Math.floor(cfg.W * 64) / 64, Math.floor(cfg.W * 60) / 60)
   const ctx = document.createElement('canvas').getContext('2d')
   const cache = new Map()
   const space = goldi ? measure(3, ' ') : measure(0, ' ')
   const dash = hyphen()
   SPACE.v = space
   const host = document.getElementById('host')
-  host.style.width = W + 'px'
+  host.style.width = cfg.W + 'px'
   host.style.font = `${px * cfg.scale}px ${family}`
   host.style.lineHeight = px * 1.5 + 'px'
   return paras.map(paragraph)
@@ -281,7 +285,7 @@ window.probe = function (paras, cfg) {
       const left = runs[first].getBoundingClientRect().left
       // The soft hyphen is drawn after the run, so a hyphenated line ends at its separator.
       // Excess below 1/32 px is kept for the report but not counted, since it is invisible.
-      const over = right - box.left - W
+      const over = right - box.left - cfg.W
       excess = Math.max(excess, over)
       // A justified line ends flush, yet its ink still sits off the edge by its last glyph's
       // bearing; the spread of those offsets is the raggedness every justified text has.
