@@ -2,12 +2,20 @@
 WebDriver: BROWSER is firefox (the build at FIREFOX, not Playwright's), chrome or safari. For each
 family and canvas kind, reports the largest gap to the DOM and every size where it tops 0.05 px."""
 
+import functools
+import http.server
 import json
 import os
-import pathlib
+import threading
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+
+# Safari's driver will not open file URLs, so every browser gets the pages over local HTTP.
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=".")
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
 
 browser = os.environ.get("BROWSER", "firefox")
 if browser == "firefox":
@@ -22,11 +30,11 @@ elif browser == "chrome":
 else:
     driver = webdriver.Safari()
 
-driver.get(pathlib.Path("repro.html").resolve().as_uri())
+driver.get(f"{base}/repro.html")
 print(driver.capabilities.get("browserName"), driver.capabilities.get("browserVersion"))
 print("repro.html, unmodified:")
 print(driver.find_element(By.ID, "out").text)
-driver.get(pathlib.Path("blank.html").resolve().as_uri())
+driver.get(f"{base}/blank.html")
 source = open("sysui.js").read()
 result = driver.execute_script(source + "\nreturn window.sysui()")
 driver.quit()
