@@ -23,12 +23,14 @@ function paragraph(code, i) {
   box.style.cssText = 'font:20px GoldiK, Goldi, Georgia;text-align:justify;margin:0 0 12px'
   document.body.append(box)
   box.style.width = 'max-content'
-  box.textContent = words.slice(0, 4).join(' ')
+  box.textContent = words.slice(0, 4).join('\u00A0')
   const head = box.getBoundingClientRect().width
   box.textContent = words[4]
   box.style.width = head + box.getBoundingClientRect().width / 2 + 'px'
-  box.textContent = words.map((w, k) => k === 3 ? w + String.fromCodePoint(code)
-    : k < words.length - 1 ? w + ' ' : w).join('')
+  const join = MODE === 'k' ? (code === null ? '' : String.fromCodePoint(code)) + ' '
+    : String.fromCodePoint(code)
+  box.textContent = words.map((w, k) => k === 3 ? w + join
+    : k < words.length - 1 ? w + '\u00A0' : w).join('')
   const node = box.firstChild
   const top = word => rect(node, box.textContent.indexOf(word), word.length).top
   return top('echo' + tag) > top('delta' + tag) + 1

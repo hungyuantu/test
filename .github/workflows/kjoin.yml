@@ -9,6 +9,8 @@ jobs:
       matrix:
         browser: [safari, chrome, firefox]
     runs-on: macos-latest
+    # The find test runs first: the WebDriver step serves pages from Python, and macOS then asks
+    # whether Python may use the local network, a prompt that would swallow the keystrokes.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,16 +27,16 @@ jobs:
           cp -R /Volumes/Firefox/Firefox.app /Applications/
       - if: matrix.browser == 'safari'
         run: sudo safaridriver --enable
-      - run: python kjoin.py
-        timeout-minutes: 5
-        env:
-          BROWSER: ${{ matrix.browser }}
-          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
       - run: python finds.py
         timeout-minutes: 10
         env:
           BROWSER: ${{ matrix.browser }}
           MODE: k
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+      - run: python kjoin.py
+        timeout-minutes: 5
+        env:
+          BROWSER: ${{ matrix.browser }}
           FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
       - if: always()
         uses: actions/upload-artifact@v4
