@@ -1,4 +1,4 @@
-"""Runs Mozilla bug 2020917's repro page as is, then sysui.js, in a release browser through its
+"""Runs Mozilla bug 2020917's repro page as is, then sysui.js and kerns.js, in a release browser through its
 WebDriver: BROWSER is firefox (the build at FIREFOX, not Playwright's), chrome or safari. For each
 family and canvas kind, reports the largest gap to the DOM and every size where it tops 0.05 px."""
 
@@ -37,6 +37,10 @@ print(driver.find_element(By.ID, "out").text)
 driver.get(f"{base}/blank.html")
 source = open("sysui.js").read()
 result = driver.execute_script(source + "\nreturn window.sysui()")
+driver.get(f"{base}/blank.html")
+driver.set_script_timeout(300)
+source = open("kerns.js").read()
+kerns = driver.execute_async_script(source + "\nwindow.kerns().then(arguments[0])")
 driver.quit()
 
 print(result["agent"])
@@ -51,3 +55,12 @@ for family in families:
         bad = sorted({row["px"] for row in rows if abs(row[kind] - row["dom"]) > 0.05})
         print(f"{family:20} {kind:9} max |diff| {gap:8.3f} px at {worst['px']}px, "
               f"{len(bad)} sizes over 0.05 px {bad if bad else ''}")
+
+json.dump(kerns, open(f"out/kerns-{browser}.json", "w"), indent=1)
+print("kerns: largest gap per family, in px (whole and sum against the DOM span, gsum against "
+      "the DOM span with Goldilocks spaces)")
+for family in dict.fromkeys(row["family"] for row in kerns["rows"]):
+    rows = [row for row in kerns["rows"] if row["family"] == family]
+    gaps = {kind: max(abs(row[kind] - row[ref]) for row in rows)
+            for kind, ref in (("whole", "dom"), ("sum", "dom"), ("gsum", "dgold"))}
+    print(f"{family:20} " + "  ".join(f"{kind} {gap:7.3f}" for kind, gap in gaps.items()))
