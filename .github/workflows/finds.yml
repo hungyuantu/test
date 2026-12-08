@@ -1,0 +1,34 @@
+name: finds
+
+on: workflow_dispatch
+
+jobs:
+  find:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [safari, chrome, firefox]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install fonttools
+      - run: python gen/blank.py
+      - if: matrix.browser == 'firefox'
+        name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app /Applications/
+      - run: python finds.py
+        env:
+          BROWSER: ${{ matrix.browser }}
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finds-${{ matrix.browser }}
+          path: out/

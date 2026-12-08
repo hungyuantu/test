@@ -21,6 +21,7 @@ jobs:
           cp -R /Volumes/Firefox/Firefox.app "$RUNNER_TEMP/"
           "$RUNNER_TEMP/Firefox.app/Contents/MacOS/firefox" --version
       - run: pip install selenium fonttools
+      - run: python gen/blank.py
       - run: python sysui.py
         env:
           BROWSER: firefox
@@ -47,6 +48,7 @@ jobs:
       - run: pip install selenium fonttools
       - if: matrix.browser == 'safari'
         run: sudo safaridriver --enable
+      - run: python gen/blank.py
       - run: python sysui.py
         env:
           BROWSER: ${{ matrix.browser }}

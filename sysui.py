@@ -1,6 +1,7 @@
-"""Runs Mozilla bug 2020917's repro page as is, then sysui.js, kerns.js and xchar.js, in a release browser through its
-WebDriver: BROWSER is firefox (the build at FIREFOX, not Playwright's), chrome or safari. For each
-family and canvas kind, reports the largest gap to the DOM and every size where it tops 0.05 px."""
+"""Runs Mozilla bug 2020917's repro page as is, then sysui.js, kerns.js and xchar.js, in a
+release browser through its WebDriver: BROWSER is firefox (the build at FIREFOX, not Playwright's),
+chrome or safari. xchar.js needs out/xchar.ttf from gen/blank.py. For each family and canvas kind,
+reports the largest gap to the DOM and every size where it tops 0.05 px."""
 
 import functools
 import http.server
@@ -8,25 +9,8 @@ import json
 import os
 import threading
 
-from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.ttGlyphPen import TTGlyphPen
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-
-# xchar.js draws every candidate break character from one blank font, 0.25 em wide.
-os.makedirs("out", exist_ok=True)
-CANDS = [0xA0, 0x1680, *range(0x2000, 0x200C), 0x205F, 0x3000]
-builder = FontBuilder(1000, isTTF=True)
-builder.setupGlyphOrder([".notdef", "space"])
-builder.setupCharacterMap({code: "space" for code in CANDS})
-blank = TTGlyphPen(None).glyph()
-builder.setupGlyf({".notdef": blank, "space": blank})
-builder.setupHorizontalMetrics({".notdef": (0, 0), "space": (250, 0)})
-builder.setupHorizontalHeader(ascent=700, descent=-200)
-builder.setupOS2(sTypoAscender=700, sTypoDescender=-200, usWinAscent=700, usWinDescent=200)
-builder.setupNameTable({"familyName": "Goldi", "styleName": "Regular"})
-builder.setupPost()
-builder.save("out/xchar.ttf")
 
 # Safari's driver will not open file URLs, so every browser gets the pages over local HTTP.
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=".")
