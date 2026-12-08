@@ -1,0 +1,38 @@
+name: props
+
+on: workflow_dispatch
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, safari, firefox]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install selenium fonttools
+      - name: Fetch Newsreader from Google Fonts
+        run: |
+          mkdir -p out
+          curl -fL -o out/newsreader.ttf \
+            'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
+          python -c "from fontTools.ttLib import TTFont; f = TTFont('out/newsreader.ttf'); \
+            print([(a.axisTag, a.minValue, a.maxValue) for a in f['fvar'].axes])"
+      - if: matrix.browser == 'firefox'
+        name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app /Applications/
+      - if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - run: python props.py
+        timeout-minutes: 5
+        env:
+          BROWSER: ${{ matrix.browser }}
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
