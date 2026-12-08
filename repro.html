@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>system-ui canvas vs DOM mismatch</title></head>
+<body>
+<pre id="out"></pre>
+<script>
+const text = 'The quick brown fox jumps over the lazy dog 0123456789';
+const fonts = ['16px system-ui', '16px -apple-system', '16px sans-serif', '16px "Helvetica Neue"', '16px Georgia'];
+const ctx = new OffscreenCanvas(1,1).getContext('2d');
+const out = [];
+
+for (const font of fonts) {
+  ctx.font = font;
+  const canvasW = ctx.measureText(text).width;
+  const span = document.createElement('span');
+  span.style.font = font;
+  span.style.display = 'inline-block';
+  span.style.whiteSpace = 'nowrap';
+  span.textContent = text;
+  document.body.appendChild(span);
+  const domW = span.getBoundingClientRect().width;
+  document.body.removeChild(span);
+  const diff = canvasW - domW;
+  out.push(`${font.padEnd(25)} canvas=${canvasW.toFixed(1).padStart(6)}  dom=${domW.toFixed(1).padStart(6)}  diff=${diff.toFixed(1).padStart(6)}  ${Math.abs(diff) > 0.5 ? 'MISMATCH' : 'OK'}`);
+}
+
+document.getElementById('out').textContent = out.join('\n');
+</script>
+</body>
+</html>
