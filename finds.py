@@ -26,8 +26,10 @@ app = {"safari": "Safari", "chrome": "Google Chrome", "firefox": "Firefox"}[brow
 if browser == "safari":
     subprocess.run(["open", "-a", "Safari", url], check=True)
 elif browser == "chrome":
-    subprocess.run(["open", "-na", "Google Chrome", "--args", "--user-data-dir=/tmp/chrome",
-                    "--no-first-run", "--no-default-browser-check", url], check=True)
+    # Launched through open, Chrome never hands control back on the runner.
+    chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    subprocess.Popen([chrome, "--user-data-dir=/tmp/chrome", "--no-first-run",
+                      "--no-default-browser-check", url])
 else:
     os.makedirs("/tmp/firefox", exist_ok=True)
     prefs = {"browser.shell.checkDefaultBrowser": "false",
