@@ -3,34 +3,14 @@ release browser through its WebDriver: BROWSER is firefox (the build at FIREFOX,
 chrome or safari. xchar.js needs out/xchar.ttf from gen/blank.py. For each family and canvas kind,
 reports the largest gap to the DOM and every size where it tops 0.05 px."""
 
-import functools
-import http.server
 import json
 import os
-import threading
 
-from selenium import webdriver
 from selenium.webdriver.common.by import By
 
-# Safari's driver will not open file URLs, so every browser gets the pages over local HTTP.
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=".")
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
-base = f"http://127.0.0.1:{server.server_port}"
+from drive import launch
 
-browser = os.environ.get("BROWSER", "firefox")
-if browser == "firefox":
-    options = webdriver.FirefoxOptions()
-    options.binary_location = os.environ["FIREFOX"]
-    options.add_argument("-headless")
-    driver = webdriver.Firefox(options=options)
-elif browser == "chrome":
-    options = webdriver.ChromeOptions()
-    options.add_argument("--headless=new")
-    driver = webdriver.Chrome(options=options)
-else:
-    driver = webdriver.Safari()
-
+driver, base, browser = launch()
 driver.get(f"{base}/repro.html")
 print(driver.capabilities.get("browserName"), driver.capabilities.get("browserVersion"))
 print("repro.html, unmodified:")
@@ -39,7 +19,6 @@ driver.get(f"{base}/blank.html")
 source = open("sysui.js").read()
 result = driver.execute_script(source + "\nreturn window.sysui()")
 driver.get(f"{base}/blank.html")
-driver.set_script_timeout(300)
 source = open("kerns.js").read()
 kerns = driver.execute_async_script(source + "\nwindow.kerns().then(arguments[0])")
 driver.get(f"{base}/blank.html")

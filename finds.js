@@ -3,10 +3,13 @@
  * character X, with X after a word tagged for that candidate ("deltac") and the next word
  * ("echoc") pushed to the next line, every other space an NBSP. finds.py then searches
  * "deltac echoc" with the browser's own find bar and copies whatever it left selected.
- * The title reports which paragraphs broke at X.
+ * In MODE "k" the break stays an ordinary space and the candidate is instead a joiner K placed
+ * just before it, drawn 0 wide from GoldiK; the first paragraph has no K, as a control.
+ * The title reports which paragraphs broke where intended.
  */
-const CANDS = [0x20, 0xA0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
-  0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x205F, 0x3000]
+const CANDS = MODE === 'k' ? [null, 0x034F, 0x200C, 0x200D, 0x2007, 0x2060, 0xFEFF]
+  : [0x20, 0xA0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
+    0x2009, 0x200A, 0x200B, 0x205F, 0x3000]
 
 document.fonts.ready.then(() => {
   document.title = CANDS.map(paragraph).map(broke => broke ? 1 : 0).join('')
@@ -17,7 +20,7 @@ function paragraph(code, i) {
   const tag = String.fromCharCode(97 + i)
   const words = ['alpha', 'bravo', 'charlie', 'delta' + tag, 'echo' + tag, 'foxtrot', 'golf']
   const box = document.createElement('p')
-  box.style.cssText = 'font:20px Goldi, Georgia;text-align:justify;margin:0 0 12px'
+  box.style.cssText = 'font:20px GoldiK, Goldi, Georgia;text-align:justify;margin:0 0 12px'
   document.body.append(box)
   box.style.width = 'max-content'
   box.textContent = words.slice(0, 4).join(' ')
