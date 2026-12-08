@@ -1,6 +1,6 @@
-"""Runs Mozilla bug 2020917's repro page as is, then sysui.js, in the Firefox release at FIREFOX
-(not Playwright's patched build). For each family and canvas kind, reports the largest gap to the
-DOM and every size where the gap tops 0.05 px."""
+"""Runs Mozilla bug 2020917's repro page as is, then sysui.js, in a release browser through its
+WebDriver: BROWSER is firefox (the build at FIREFOX, not Playwright's), chrome or safari. For each
+family and canvas kind, reports the largest gap to the DOM and every size where it tops 0.05 px."""
 
 import json
 import os
@@ -9,21 +9,31 @@ import pathlib
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 
-options = webdriver.FirefoxOptions()
-options.binary_location = os.environ["FIREFOX"]
-options.add_argument("-headless")
-driver = webdriver.Firefox(options=options)
+browser = os.environ.get("BROWSER", "firefox")
+if browser == "firefox":
+    options = webdriver.FirefoxOptions()
+    options.binary_location = os.environ["FIREFOX"]
+    options.add_argument("-headless")
+    driver = webdriver.Firefox(options=options)
+elif browser == "chrome":
+    options = webdriver.ChromeOptions()
+    options.add_argument("--headless=new")
+    driver = webdriver.Chrome(options=options)
+else:
+    driver = webdriver.Safari()
+
 driver.get(pathlib.Path("repro.html").resolve().as_uri())
+print(driver.capabilities.get("browserName"), driver.capabilities.get("browserVersion"))
 print("repro.html, unmodified:")
 print(driver.find_element(By.ID, "out").text)
-driver.get("about:blank")
+driver.get(pathlib.Path("blank.html").resolve().as_uri())
 source = open("sysui.js").read()
 result = driver.execute_script(source + "\nreturn window.sysui()")
 driver.quit()
 
 print(result["agent"])
 os.makedirs("out", exist_ok=True)
-json.dump(result, open("out/sysui-release.json", "w"), indent=1)
+json.dump(result, open(f"out/sysui-{browser}.json", "w"), indent=1)
 families = dict.fromkeys(row["family"] for row in result["rows"])
 for family in families:
     rows = [row for row in result["rows"] if row["family"] == family]
