@@ -1,0 +1,33 @@
+name: sysui
+
+on: workflow_dispatch
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app "$RUNNER_TEMP/"
+          "$RUNNER_TEMP/Firefox.app/Contents/MacOS/firefox" --version
+      - run: pip install selenium
+      - run: python sysui.py
+        env:
+          FIREFOX: ${{ runner.temp }}/Firefox.app/Contents/MacOS/firefox
+      - run: npm install
+      - run: npx playwright install firefox
+      - run: node sysui.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sysui
+          path: out/
