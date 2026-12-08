@@ -1,49 +1,25 @@
-"""Searches finds.html with the browser's real find bar, driven by keystrokes through System
-Events, in the browser named by BROWSER (safari, chrome or firefox; firefox runs the build at
-FIREFOX). For each candidate break character, reports whether the line broke at it and what the
-find bar left selected for "deltaX echoX". Needs out/xchar.ttf from gen/blank.py."""
+"""Searches a page of candidate break characters with the browser's real find bar, driven by
+keystrokes through System Events, in the browser named by BROWSER (safari, chrome or firefox;
+firefox runs the build at FIREFOX). After each search it closes the find bar and copies what the
+find bar left selected. Needs out/xchar.ttf from gen/blank.py.
 
-import functools
-import http.server
-import json
+The page is a file with the font inlined, so no local server is needed; a server would make
+macOS ask whether Python may use the local network."""
+
+import base64
 import os
+import pathlib
 import subprocess
-import threading
 import time
 
-state = {"report": -1, "layout": None, "reports": {}}
-
-
-class Handler(http.server.SimpleHTTPRequestHandler):
-    def do_GET(self):
-        if self.path != "/state":
-            return super().do_GET()
-        self.reply({"report": state["report"]})
-
-    def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if self.path == "/layout":
-            state["layout"] = body
-        else:
-            state["reports"][body["report"]] = body["text"]
-        self.reply({})
-
-    def reply(self, data):
-        raw = json.dumps(data).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def log_message(self, *args):
-        pass
-
-
-handler = functools.partial(Handler, directory=".")
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 8765), handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
-url = "http://127.0.0.1:8765/finds.html"
+CANDS = [0x20, 0xA0, 0x1680, *range(0x2000, 0x200C), 0x205F, 0x3000]
+font = base64.b64encode(open("out/xchar.ttf", "rb").read()).decode()
+range_ = "U+A0, U+1680, U+2000-200B, U+205F, U+3000"
+page = pathlib.Path("out/finds.html").resolve()
+page.write_text(f"""<!DOCTYPE html><meta charset="utf-8"><title>-</title>
+<style>@font-face{{font-family:Goldi;src:url(data:font/ttf;base64,{font});unicode-range:{range_}}}
+body{{margin:24px}}</style><body><script>{open("finds.js").read()}</script>""")
+url = page.as_uri()
 
 browser = os.environ["BROWSER"]
 app = {"safari": "Safari", "chrome": "Google Chrome", "firefox": "Firefox"}[browser]
@@ -54,33 +30,26 @@ elif browser == "chrome":
                     "--no-first-run", "--no-default-browser-check", url], check=True)
 else:
     os.makedirs("/tmp/firefox", exist_ok=True)
-    with open("/tmp/firefox/user.js", "w") as prefs:
-        for key, value in [("browser.shell.checkDefaultBrowser", "false"),
-                           ("browser.aboutwelcome.enabled", "false"),
-                           ("browser.startup.homepage_override.mstone", '"ignore"'),
-                           ("datareporting.policy.dataSubmissionEnabled", "false"),
-                           ("trailhead.firstrun.didSeeAboutWelcome", "true")]:
-            prefs.write(f'user_pref("{key}", {value});\n')
+    prefs = {"browser.shell.checkDefaultBrowser": "false",
+             "browser.aboutwelcome.enabled": "false",
+             "browser.preonboarding.enabled": "false",
+             "browser.startup.homepage_override.mstone": '"ignore"',
+             "datareporting.policy.dataSubmissionPolicyBypassNotification": "true",
+             "termsofuse.bypassNotification": "true"}
+    with open("/tmp/firefox/user.js", "w") as out:
+        out.writelines(f'user_pref("{key}", {value});\n' for key, value in prefs.items())
     subprocess.Popen([os.environ["FIREFOX"], "-no-remote", "-profile", "/tmp/firefox", url])
-
-for _ in range(60):
-    if state["layout"]:
-        break
-    time.sleep(0.5)
-time.sleep(2)
+time.sleep(8)
 os.makedirs("out/shots", exist_ok=True)
 
 
 def osa(script):
-    subprocess.run(["osascript", "-e", script], check=True)
+    return subprocess.run(["osascript", "-e", script], check=True, capture_output=True,
+                          text=True).stdout.strip()
 
 
-def keys(text):
-    osa(f'tell application "System Events" to keystroke "{text}"')
-
-
-def chord(key):
-    osa(f'tell application "System Events" to keystroke "{key}" using command down')
+def keys(text, mods=""):
+    osa(f'tell application "System Events" to keystroke "{text}"{mods}')
 
 
 def press(code):
@@ -89,25 +58,26 @@ def press(code):
 
 osa(f'tell application "{app}" to activate')
 time.sleep(1)
-for i, row in enumerate(state["layout"]):
-    chord("f")
+title = osa(f'tell application "System Events" to get name of front window of process "{app}"')
+print(f"window title (1 where the line broke at X): {title}")
+rows = []
+for i, code in enumerate(CANDS):
+    tag = chr(97 + i)
+    subprocess.run(["pbcopy"], input=b"", check=True)
+    keys("f", " using command down")
     time.sleep(0.5)
-    chord("a")
-    keys(row["query"])
+    keys("a", " using command down")
+    keys(f"delta{tag} echo{tag}")
     press(36)
     time.sleep(1)
-    subprocess.run(["screencapture", "-x", f"out/shots/{browser}-{row['code']}.png"])
+    subprocess.run(["screencapture", "-x", f"out/shots/{browser}-{code:04x}.png"])
     press(53)
     time.sleep(0.5)
-    state["report"] = i
-    for _ in range(20):
-        if i in state["reports"]:
-            break
-        time.sleep(0.2)
-    row["found"] = state["reports"].get(i)
+    keys("c", " using command down")
+    time.sleep(0.5)
+    copied = subprocess.run(["pbpaste"], capture_output=True, text=True).stdout
+    rows.append({"code": f"U+{code:04X}", "copied": copied})
 
-json.dump(state["layout"], open(f"out/finds-{browser}.json", "w"), indent=1)
 print(f"{app}: find bar across each candidate break character")
-print("code    broke  selected after the find bar closes")
-for row in state["layout"]:
-    print(f"U+{row['code'].upper():5} {row['broke']!s:6} {row['found']!r}")
+for row in rows:
+    print(f"{row['code']:7} copied after the find bar closed: {row['copied']!r}")
