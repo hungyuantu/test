@@ -1,13 +1,18 @@
 name: finds
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      browsers:
+        description: Browsers to test, as a JSON list
+        default: '["safari", "chrome", "firefox"]'
 
 jobs:
   find:
     strategy:
       fail-fast: false
       matrix:
-        browser: [safari, chrome, firefox]
+        browser: ${{ fromJSON(inputs.browsers) }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +29,7 @@ jobs:
           hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
           cp -R /Volumes/Firefox/Firefox.app /Applications/
       - run: python finds.py
+        timeout-minutes: 10
         env:
           BROWSER: ${{ matrix.browser }}
           FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox

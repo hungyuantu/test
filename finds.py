@@ -41,11 +41,12 @@ else:
     subprocess.Popen([os.environ["FIREFOX"], "-no-remote", "-profile", "/tmp/firefox", url])
 time.sleep(8)
 os.makedirs("out/shots", exist_ok=True)
+subprocess.run(["screencapture", "-x", f"out/shots/{browser}-launch.png"])
 
 
 def osa(script):
     return subprocess.run(["osascript", "-e", script], check=True, capture_output=True,
-                          text=True).stdout.strip()
+                          text=True, timeout=30).stdout.strip()
 
 
 def keys(text, mods=""):
