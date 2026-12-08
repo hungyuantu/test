@@ -1,0 +1,38 @@
+name: hidpi
+
+on: workflow_dispatch
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, chrome]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install selenium fonttools
+      - name: Fetch Newsreader from Google Fonts
+        run: |
+          mkdir -p out
+          curl -fL -o out/newsreader.ttf \
+            'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
+      - if: matrix.browser == 'firefox'
+        name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app /Applications/
+      - run: python hidpi.py
+        timeout-minutes: 10
+        env:
+          BROWSER: ${{ matrix.browser }}
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hidpi-${{ matrix.browser }}
+          path: out/hidpi-*.json
