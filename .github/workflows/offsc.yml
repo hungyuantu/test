@@ -1,0 +1,41 @@
+name: offsc
+
+on: workflow_dispatch
+
+jobs:
+  firefox:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install selenium fonttools
+      - name: List the axes and size tables of the system font
+        run: |
+          python - <<'EOF'
+          from fontTools.ttLib import TTFont
+          font = TTFont('/System/Library/Fonts/SFNS.ttf')
+          print([(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in font['fvar'].axes])
+          print('trak' in font, 'STAT' in font)
+          EOF
+      - name: Fetch Newsreader from Google Fonts
+        run: |
+          mkdir -p out
+          curl -fL -o out/newsreader.ttf \
+            'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
+      - name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app /Applications/
+      - run: python offsc.py
+        timeout-minutes: 10
+        env:
+          BROWSER: firefox
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offsc-firefox
+          path: out/offsc-*.json
