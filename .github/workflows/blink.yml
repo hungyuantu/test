@@ -1,0 +1,34 @@
+name: blink
+
+on: workflow_dispatch
+
+jobs:
+  chrome:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install selenium fonttools
+      - name: List the axes and size tables of the system font
+        run: |
+          python - <<'EOF'
+          from fontTools.ttLib import TTFont
+          font = TTFont('/System/Library/Fonts/SFNS.ttf')
+          print([(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in font['fvar'].axes])
+          print('trak' in font, 'STAT' in font)
+          EOF
+      - name: Fetch Newsreader from Google Fonts
+        run: |
+          mkdir -p out
+          curl -fL -o out/newsreader.ttf \
+            'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
+      - run: python blink.py
+        timeout-minutes: 10
+        env:
+          BROWSER: chrome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blink-chrome
+          path: out/blink-*.json
