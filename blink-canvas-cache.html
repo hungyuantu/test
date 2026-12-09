@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+table {
+  font-family: monospace;
+  border-spacing: 0;
+}
+th,
+td {
+  padding: 0 2ch 0 0;
+  text-align: left;
+  font-weight: normal;
+}
+tbody + tbody tr:first-child > * {
+  padding-top: 1lh;
+}
+.same {
+  color: green;
+}
+.diff {
+  color: red;
+}
+</style>
+
+<table></table>
+
+<script>
+const text = "A fraction of a pixel is worth a bug report to Goldilocks.";
+const families = ["system-ui", "Newsreader", "Georgia"];
+const ratio = devicePixelRatio;
+
+const dom = document.body.appendChild(document.createElement("span"));
+dom.style.whiteSpace = "nowrap";
+dom.textContent = text;
+
+// Chrome's canvas misses the DOM at a size only after the DOM has laid out size / ratio, so half
+// the sizes go through the canvas first and the other half through the DOM first.
+const plan = [[24, "canvas"], [26, "dom"], [38, "canvas"], [40, "dom"]];
+const widths = new Map();
+for (const family of families) {
+  for (const [size, first] of plan) {
+    if (first === "canvas") widths.set(`${size}px ${family}`, measure(`${size}px ${family}`));
+    else layout(`${size / ratio}px ${family}`);
+  }
+}
+for (const family of families) {
+  for (const [size, first] of plan) {
+    if (first === "dom") widths.set(`${size}px ${family}`, measure(`${size}px ${family}`));
+  }
+}
+
+let rows = `<thead><tr><th>font @${ratio}x<th>first<th>dom<th>canvas - dom`;
+for (const family of families) {
+  rows += "<tbody>";
+  for (const [size, first] of plan) {
+    const font = `${size}px ${family}`;
+    const label = first === "canvas" ? "canvas" : `dom at ${size / ratio}px`;
+    const width = layout(font);
+    rows += `<tr><td>${font}<td>${label}<td>${width}${judge(widths.get(font), width)}`;
+  }
+}
+dom.remove();
+
+document.querySelector("table").innerHTML = rows;
+
+// helpers -----------------------------------------------------------------------------------------
+
+/** Returns the width of `text` in a fresh canvas set to `font`. */
+function measure(font) {
+  const canvas = document.createElement("canvas").getContext("2d");
+  canvas.font = font;
+  return canvas.measureText(text).width;
+}
+
+/** Returns the width of `text` in a DOM span set to `font`. */
+function layout(font) {
+  dom.style.font = font;
+  return dom.getBoundingClientRect().width;
+}
+
+/** Returns a table cell with how far `actual` is from the DOM width. */
+function judge(actual, expected) {
+  const gap = actual - expected;
+  // A wrong font shifts the width by several percent; a smaller gap is not a font mismatch.
+  const verdict = Math.abs(gap) > expected / 100 ? "diff" : "same";
+  return `<td class="${verdict}">${gap >= 0 ? "+" : ""}${gap}`;
+}
+</script>
