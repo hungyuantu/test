@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+table {
+  font-family: monospace;
+  border-spacing: 0;
+}
+th,
+td {
+  padding: 0 2ch 0 0;
+  text-align: left;
+  font-weight: normal;
+}
+tbody + tbody tr:first-child > * {
+  padding-top: 1lh;
+}
+.same {
+  color: green;
+}
+.diff {
+  color: red;
+}
+</style>
+
+<table></table>
+
+<script>
+const text = "A fraction of a pixel is worth a bug report to Goldilocks.";
+const families = ["system-ui", "Newsreader", "Georgia"];
+
+const canvas = document.createElement("canvas").getContext("2d");
+const offscreen = new OffscreenCanvas(1, 1).getContext("2d");
+const dom = document.body.appendChild(document.createElement("span"));
+
+dom.style.whiteSpace = "nowrap";
+dom.textContent = text;
+
+let rows = `<thead><tr><th>font @${devicePixelRatio}x<th>dom<th>canvas - dom<th>offscreen - dom`;
+for (const family of families) {
+  rows += "<tbody>";
+  // Chromium's system-ui mismatches move between sizes from release to release, so sweep them all.
+  for (let size = 8; size <= 48; size++) {
+    const font = `${size}px ${family}`;
+    canvas.font = offscreen.font = dom.style.font = font;
+    const width = dom.getBoundingClientRect().width;
+    rows += `<tr><td>${font}<td>${width}${judge(canvas, width)}${judge(offscreen, width)}`;
+  }
+}
+dom.remove();
+
+document.querySelector("table").innerHTML = rows;
+
+// helpers -----------------------------------------------------------------------------------------
+
+/** Returns a table cell with how far `context` measures `text` from the DOM width. */
+function judge(context, expected) {
+  const gap = context.measureText(text).width - expected;
+  // A wrong font shifts the width by several percent; a smaller gap is not a font mismatch.
+  const verdict = Math.abs(gap) > expected / 100 ? "diff" : "same";
+  return `<td class="${verdict}">${gap >= 0 ? "+" : ""}${gap}`;
+}
+</script>

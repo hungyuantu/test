@@ -5,9 +5,11 @@ on:
     inputs:
       page:
         required: true
+      browser:
+        default: firefox
 
 jobs:
-  firefox:
+  shots:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +21,8 @@ jobs:
         run: |
           curl -fL -o ~/Library/Fonts/Newsreader.ttf \
             'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
-      - name: Install the latest Firefox release
+      - if: inputs.browser == 'firefox'
+        name: Install the latest Firefox release
         run: |
           curl -L -o firefox.dmg \
             'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
@@ -28,7 +31,7 @@ jobs:
       - run: python shots.py
         timeout-minutes: 5
         env:
-          BROWSER: firefox
+          BROWSER: ${{ inputs.browser }}
           FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
           PAGE: ${{ inputs.page }}
       - uses: actions/upload-artifact@v4
