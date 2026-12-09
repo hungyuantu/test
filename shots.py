@@ -1,6 +1,6 @@
-"""Opens the page named by PAGE in the release browser named by BROWSER (see drive.py) at device pixel ratios 1 and 2,
-prints its text and saves a screenshot of each, so a testcase can be checked before it is attached
-to a bug."""
+"""Opens the page named by PAGE in the release browser named by BROWSER (see drive.py) at device
+pixel ratios 1 and 2, prints its text and saves a screenshot of each, so a testcase can be checked
+before it is attached to a bug."""
 
 import os
 
