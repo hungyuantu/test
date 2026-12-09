@@ -1,0 +1,33 @@
+name: shots
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        required: true
+
+jobs:
+  firefox:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install selenium
+      - name: Install the latest Firefox release
+        run: |
+          curl -L -o firefox.dmg \
+            'https://download.mozilla.org/?product=firefox-latest-ssl&os=osx&lang=en-US'
+          hdiutil attach firefox.dmg -mountpoint /Volumes/Firefox -nobrowse
+          cp -R /Volumes/Firefox/Firefox.app /Applications/
+      - run: python shots.py
+        timeout-minutes: 5
+        env:
+          BROWSER: firefox
+          FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+          PAGE: ${{ inputs.page }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: out/*.png

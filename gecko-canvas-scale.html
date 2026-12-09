@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Canvas measureText() vs DOM at font-size / devicePixelRatio</title>
+<style>
+  body { font: 14px/1.4 monospace; }
+  td, th { padding: 2px 10px; text-align: right; }
+  .bad { color: red; }
+</style>
+<p id="ratio"></p>
+<table>
+  <thead>
+    <tr><th>font</th><th>DOM</th><th>canvas</th><th>canvas − DOM</th>
+      <th>DOM at size / DPR × DPR</th><th>canvas − that</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<span id="probe" style="white-space: pre"></span>
+<script>
+  const TEXT = 'A fraction of a pixel is worth a bug report to Goldilocks.'
+  const FONTS = ['16px system-ui', '24px system-ui', '38px system-ui',
+    '16px Georgia', '24px Georgia', '38px Georgia']
+  const ratio = devicePixelRatio
+  const probe = document.getElementById('probe')
+  const ctx = document.createElement('canvas').getContext('2d')
+  probe.textContent = TEXT
+  document.getElementById('ratio').textContent = `devicePixelRatio: ${ratio}`
+
+  for (const font of FONTS) {
+    const [size, family] = font.split('px ')
+    ctx.font = font
+    const canvas = ctx.measureText(TEXT).width
+    const dom = width(font)
+    const scaled = width(`${size / ratio}px ${family}`) * ratio
+    document.getElementById('rows').insertAdjacentHTML('beforeend', `<tr><td>${font}</td>
+      <td>${dom.toFixed(3)}</td><td>${canvas.toFixed(3)}</td>${cell(canvas - dom)}
+      <td>${scaled.toFixed(3)}</td>${cell(canvas - scaled)}</tr>`)
+  }
+
+  function width(font) {
+    probe.style.font = font
+    return probe.getBoundingClientRect().width
+  }
+
+  function cell(diff) {
+    const sign = diff > 0 ? '+' : ''
+    return `<td class="${Math.abs(diff) > 0.05 ? 'bad' : ''}">${sign}${diff.toFixed(3)}</td>`
+  }
+</script>
