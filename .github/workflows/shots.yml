@@ -15,6 +15,10 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install selenium
+      - name: Install Newsreader from Google Fonts
+        run: |
+          curl -fL -o ~/Library/Fonts/Newsreader.ttf \
+            'https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz,wght%5D.ttf'
       - name: Install the latest Firefox release
         run: |
           curl -L -o firefox.dmg \
