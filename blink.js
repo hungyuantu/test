@@ -1,12 +1,12 @@
 /**
- * Runs inside the page. Sweeps font sizes in one of three orders, given as `mode`: OffscreenCanvas
- * alone, the canvas element alone, or OffscreenCanvas before the canvas element at each size.
- * Chrome's OffscreenCanvas misses the DOM only when a canvas element measured the same font
- * first, which points at a font cache the two share, so each mode runs in a fresh browser. Each
- * row also records the DOM width with only opsz set to the size over the device pixel ratio,
- * which is what Chrome's canvas element seems to draw at even sizes.
+ * Runs inside the page. Sweeps font sizes, measuring at each size in the order given by `steps`,
+ * a list of "dom", "canvas" and "offscreen". Chrome's OffscreenCanvas matches the DOM when the DOM
+ * lays the font out first and misses it otherwise, which points at a font cache shared within
+ * the page, so each order runs in a fresh browser. Each row also records the DOM width with only
+ * opsz set to the size over the device pixel ratio, which Chrome's canvas element seems to draw
+ * at even sizes.
  */
-window.blink = async function (mode) {
+window.blink = async function (steps) {
   document.fonts.add(await new FontFace('Newsreader', 'url(out/newsreader.ttf)', {
     weight: '200 800' }).load())
   const FAMILIES = ['system-ui', 'Newsreader', 'Georgia']
@@ -22,15 +22,17 @@ window.blink = async function (mode) {
     for (let px = 8; px <= 48; px++) {
       const font = `${px}px ${family}`
       const row = { family, px }
-      if (mode !== 'canvas') row.offscreen = measure(off, font)
-      if (mode !== 'offscreen') row.canvas = measure(ctx, font)
-      row.dom = width(font, '')
+      for (const step of steps) {
+        if (step === 'dom') row.dom = width(font, '')
+        if (step === 'canvas') row.canvas = measure(ctx, font)
+        if (step === 'offscreen') row.offscreen = measure(off, font)
+      }
       row.optic = width(font, `font-variation-settings:"opsz" ${px / ratio}`)
       rows.push(row)
     }
   }
   span.remove()
-  return { agent: navigator.userAgent, ratio, mode, rows }
+  return { agent: navigator.userAgent, ratio, steps, rows }
 
   function measure(context, font) {
     context.font = font
